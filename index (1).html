@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LifeFlow | Money & Schedule Manager</title>
+<style>
+:root{--bg:#090d18;--panel:#151e30;--border:#293449;--muted:#94a3b8;--blue:#6366f1;--green:#4ade80;--red:#fb7185}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f1f5f9;font-family:Arial,sans-serif}
+header{padding:22px;background:#111827;border-bottom:1px solid var(--border)}header h1{margin:0;color:#a5b4fc}header p{color:var(--muted);margin-bottom:0}
+nav{display:flex;gap:8px;padding:12px;overflow:auto;background:#101827;position:sticky;top:0;z-index:2}
+button{border:0;border-radius:9px;padding:11px 15px;background:#26334d;color:white;cursor:pointer}nav button.active,.primary{background:var(--blue)}
+main{padding:20px;max-width:1100px;margin:auto}.page{display:none}.page.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.card{background:var(--panel);padding:18px;border:1px solid var(--border);border-radius:13px;margin-bottom:15px}
+.card small{color:var(--muted)}.value{font-size:22px;font-weight:bold;margin-top:12px}.green{color:var(--green)}.red{color:var(--red)}
+input,select{width:100%;padding:12px;margin:6px 0;background:#0c1423;color:white;border:1px solid #334155;border-radius:8px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.form button{grid-column:1/-1}
+.item{padding:13px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:10px;align-items:center}.item:last-child{border:0}
+.item small{display:block;color:var(--muted);margin-top:5px}.delete{background:#7f1d2d}.empty{color:var(--muted);padding:15px 0}
+.check{width:auto}.completed{text-decoration:line-through;opacity:.5}
+@media(max-width:600px){.grid{grid-template-columns:1fr 1fr}.form{grid-template-columns:1fr}.form button{grid-column:auto}main{padding:13px}.value{font-size:18px}}
+</style>
+</head>
+<body>
+<header><h1>✦ LifeFlow</h1><p>Atur uang, sekolah, pekerjaan, dan kehidupanmu.</p></header>
+<nav>
+<button class="active" onclick="showPage('home',this)">Dashboard</button>
+<button onclick="showPage('money',this)">Keuangan</button>
+<button onclick="showPage('schedule',this)">Jadwal</button>
+<button onclick="showPage('tasks',this)">Tugas</button>
+</nav>
+<main>
+<section id="home" class="page active">
+<h2>Dashboard Saya</h2>
+<div class="grid">
+<div class="card"><small>Total Saldo</small><div class="value" id="balance">Rp0</div></div>
+<div class="card"><small>Pemasukan</small><div class="value green" id="income">Rp0</div></div>
+<div class="card"><small>Pengeluaran</small><div class="value red" id="expense">Rp0</div></div>
+</div>
+<div class="card"><h3>📅 Jadwal Terdekat</h3><div id="homeSchedule"></div></div>
+<div class="card"><h3>✓ Tugas Saya</h3><div id="homeTasks"></div></div>
+</section>
+<section id="money" class="page">
+<h2>💰 Manajemen Keuangan</h2>
+<div class="card"><h3>Tambah Transaksi</h3><div class="form">
+<input id="moneyName" placeholder="Nama transaksi">
+<input id="moneyAmount" type="number" min="1" placeholder="Jumlah uang (Rp)">
+<select id="moneyType"><option value="in">Pemasukan</option><option value="out">Pengeluaran</option></select>
+<select id="moneyCategory"><option>Uang saku</option><option>Makanan</option><option>Transportasi</option><option>Sekolah</option><option>Pekerjaan</option><option>Tabungan</option><option>Lainnya</option></select>
+<button class="primary" onclick="addMoney()">+ Simpan Transaksi</button>
+</div></div>
+<div class="card"><h3>Riwayat Transaksi</h3><div id="moneyList"></div></div>
+</section>
+<section id="schedule" class="page">
+<h2>📅 Jadwal Sekolah & Pekerjaan</h2>
+<div class="card"><h3>Buat Jadwal</h3><div class="form">
+<input id="eventName" placeholder="Nama kegiatan">
+<select id="eventType"><option>Sekolah</option><option>Pekerjaan</option><option>Belajar</option><option>Pribadi</option></select>
+<input id="eventDate" type="date"><input id="eventTime" type="time">
+<button class="primary" onclick="addSchedule()">+ Tambah Jadwal</button>
+</div></div>
+<div class="card"><h3>Daftar Jadwal</h3><div id="scheduleList"></div></div>
+</section>
+<section id="tasks" class="page">
+<h2>✓ Daftar Tugas</h2>
+<div class="card"><h3>Tambah Tugas Baru</h3><div class="form">
+<input id="taskName" placeholder="Nama tugas">
+<select id="taskType"><option>Sekolah</option><option>Pekerjaan</option><option>Pribadi</option></select>
+<input id="taskDeadline" type="date">
+<select id="taskPriority"><option>Normal</option><option>Penting</option><option>Sangat penting</option></select>
+<button class="primary" onclick="addTask()">+ Tambah Tugas</button>
+</div></div>
+<div class="card"><h3>Daftar Pekerjaan & Tugas</h3><div id="taskList"></div></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let data;
+try{data=JSON.parse(localStorage.getItem('lifeflow'))||{money:[],schedule:[],tasks:[]};}
+catch(e){data={money:[],schedule:[],tasks:[]};}
+function save(){localStorage.setItem('lifeflow',JSON.stringify(data));render();}
+function rupiah(n){return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function showPage(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));$(id).classList.add('active');btn.classList.add('active');}
+function addMoney(){let name=$('moneyName').value.trim(),amount=Number($('moneyAmount').value);if(!name||!Number.isFinite(amount)||amount<=0)return alert('Isi nama dan jumlah uang dengan benar.');data.money.unshift({id:Date.now(),name,amount,type:$('moneyType').value,category:$('moneyCategory').value,date:new Date().toLocaleDateString('en-CA')});$('moneyName').value='';$('moneyAmount').value='';save();}
+function addSchedule(){let name=$('eventName').value.trim(),date=$('eventDate').value,time=$('eventTime').value;if(!name||!date||!time)return alert('Lengkapi nama, tanggal, dan waktu.');data.schedule.push({id:Date.now(),name,type:$('eventType').value,date,time});$('eventName').value='';save();}
+function addTask(){let name=$('taskName').value.trim(),deadline=$('taskDeadline').value;if(!name||!deadline)return alert('Isi nama tugas dan tenggat waktu.');data.tasks.push({id:Date.now(),name,type:$('taskType').value,deadline,priority:$('taskPriority').value,done:false});$('taskName').value='';save();}
+function removeItem(type,id){if(confirm('Hapus data ini?')){data[type]=data[type].filter(x=>x.id!==id);save();}}
+function toggleTask(id){let t=data.tasks.find(x=>x.id===id);if(t){t.done=!t.done;save();}}
+function empty(){return '<div class="empty">Belum ada data.</div>';}
+function render(){
+let inc=data.money.filter(x=>x.type==='in').reduce((a,x)=>a+x.amount,0),out=data.money.filter(x=>x.type==='out').reduce((a,x)=>a+x.amount,0);
+$('balance').textContent=rupiah(inc-out);$('income').textContent=rupiah(inc);$('expense').textContent=rupiah(out);
+$('moneyList').innerHTML=data.money.length?data.money.map(x=>`<div class="item"><div><b>${esc(x.name)}</b><small>${esc(x.category)} · ${x.date}</small></div><div style="text-align:right"><b class="${x.type==='in'?'green':'red'}">${x.type==='in'?'+':'-'}${rupiah(x.amount)}</b><br><button class="delete" onclick="removeItem('money',${x.id})">Hapus</button></div></div>`).join(''):empty();
+let sorted=[...data.schedule].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+let sh=sorted.length?sorted.map(x=>`<div class="item"><div><b>${esc(x.name)}</b><small>${esc(x.type)} · ${x.date} · ${x.time}</small></div><button class="delete" onclick="removeItem('schedule',${x.id})">Hapus</button></div>`).join(''):empty();
+$('scheduleList').innerHTML=sh;$('homeSchedule').innerHTML=sh;
+let th=data.tasks.length?data.tasks.map(x=>`<div class="item"><div><label><input class="check" type="checkbox" ${x.done?'checked':''} onchange="toggleTask(${x.id})"><span class="${x.done?'completed':''}">${esc(x.name)}</span></label><small>${esc(x.type)} · Tenggat ${x.deadline} · ${esc(x.priority)}</small></div><button class="delete" onclick="removeItem('tasks',${x.id})">Hapus</button></div>`).join(''):empty();
+$('taskList').innerHTML=th;$('homeTasks').innerHTML=th;
+}
+let today=new Date();let localDate=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+$('eventDate').value=localDate;$('taskDeadline').value=localDate;render();
+</script>
+</body>
+</html>
